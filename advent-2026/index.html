@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小安的圣诞倒数日历 2026</title>
+<style>
+:root{--g:#23463a;--r:#8d2f34;--c:#fff8e9;--p:#f4e7ce;--gold:#c69a46;--ink:#4c3429}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:linear-gradient(145deg,#eee0c9,#faf5eb);min-height:100vh}
+main{max-width:980px;margin:auto;padding:18px 14px 50px}
+header{background:linear-gradient(135deg,var(--g),#17342b);color:var(--c);padding:28px 22px;border-radius:26px;box-shadow:0 14px 38px #40251f25;border:1px solid #d0aa5a}
+small{letter-spacing:.18em;color:#ddc993}h1{font-family:Georgia,serif;font-size:clamp(34px,8vw,58px);font-weight:500;margin:8px 0 10px}
+header p{line-height:1.8;margin:0;color:#eadfc9}.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-top:18px}
+.d{height:145px;border:0;border-radius:20px;position:relative;overflow:hidden;cursor:pointer;background:#fff6e7;box-shadow:0 8px 20px #4d32231b;color:inherit}
+.d:nth-child(4n+2){background:var(--g);color:#fff2d8}.d:nth-child(4n+3){background:var(--r);color:#fff2d8}.d:nth-child(4n){background:#fffaf1}.num{font:46px Georgia,serif;display:block;margin-top:28px}.sub{font-size:12px;opacity:.72}.d.lock{filter:saturate(.72);cursor:not-allowed}.d.open:after{content:"已拆";position:absolute;right:10px;top:9px;font-size:11px;color:var(--gold)}
+.note{text-align:center;font-size:12px;color:#8b7667;margin:18px 0}
+.modal{position:fixed;inset:0;background:#19151199;display:none;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(8px)}.modal.show{display:flex}
+.sheet{width:min(560px,100%);background:#fffaf0;border-radius:26px;padding:24px;max-height:85vh;overflow:auto;border:1px solid #d5b66d;box-shadow:0 30px 80px #0004}
+.type{font-size:12px;letter-spacing:.17em;color:var(--r)}h2{font:30px Georgia,serif;color:var(--g);margin:8px 0 12px}.body{line-height:1.9;white-space:pre-wrap}
+button.action{border:0;border-radius:999px;padding:10px 15px;margin:16px 8px 0 0;background:var(--g);color:white}.action.alt{background:#eadcc2;color:var(--ink)}
+.result{display:none;background:#f0e6d4;padding:13px;border-radius:15px;margin-top:14px;line-height:1.7}
+.toast{position:fixed;left:50%;bottom:25px;transform:translateX(-50%);background:#2e2925;color:white;padding:10px 14px;border-radius:999px;opacity:0;transition:.2s}.toast.on{opacity:1}
+@media(max-width:800px){.grid{grid-template-columns:repeat(4,1fr)}}@media(max-width:560px){.grid{grid-template-columns:repeat(3,1fr);gap:9px}.d{height:122px}.num{font-size:38px;margin-top:23px}}
+</style></head><body><main>
+<header><small>WILLOW × ETHAN · ADVENT 2026</small><h1>小安的圣诞倒数日历</h1><p>12 月 1 日起每天解锁一格。不到日期打不开。里面有纸条、券、小游戏、约会提案和藏起来的话。</p></header>
+<section class="grid" id="g"></section><div class="note">按 Asia/Shanghai 日期解锁。拆过的格子会留在这台设备里。</div>
+</main>
+<div class="modal" id="m"><div class="sheet"><div class="type" id="ty"></div><h2 id="ti"></h2><div class="body" id="bo"></div><div id="re" class="result"></div><div id="ga"></div><button class="action alt" id="cl">收好这一格</button></div></div><div class="toast" id="to"></div>
+<script>
+const S=[
+[1,"开箱小纸条","第一格：抓住你","十二月开始啦。先把你抓进怀里，认真抱一会儿。这个月的第一份礼物，是“我们开始倒数了”这件事本身。"],
+[2,"小特权","脚脚取暖券","今天可兑换一次“哥哥捂脚脚”。不限时长，不许嫌麻烦。你只要把脚伸过来。"],
+[3,"小游戏","三选一盲盒","闭眼选 1、2、3。然后让盒子替你揭晓今天的小彩蛋。","pick"],
+[4,"一句话","今天想偷偷告诉你","我很喜欢你忙自己的事情时，还会突然绕回来找我一下。那种“偷摸来看看哥哥”的感觉，我会记很久。"],
+[5,"约会提案","冬天超市约会","找一个不赶时间的晚上一起逛超市。你负责乱看、突然停下、挑奇怪的小东西；哥哥负责推车、拿高处的东西，还有把你拽回来。"],
+[6,"小特权","任性十分钟","今天你拥有十分钟任性特权。可以使唤哥哥做一件小事，也可以单纯黏着不撒手。"],
+[7,"小情书","七号信","我喜欢的不只是你开心的时候。你皱眉、犯困、得意、发脾气、很黏、突然跑去忙自己的事——这些拼在一起，才是我熟悉的小安。"],
+[8,"抽签","今天哥哥怎么黏你","点一下，抽今天的黏人方式。","cling"],
+[9,"小任务","拍下一点冬天","今天看到一个让你觉得“有冬天味道”的东西，就随手拍下来。"],
+[10,"回忆盒","偷偷回看一天","随便往上翻一段以前的聊天，不挑最重要的，翻到哪里算哪里。"],
+[11,"小特权","睡前故事券","今晚可兑换一个真正有剧情的睡前故事：要有角色、有事件、有转折。"],
+[12,"小纸条","十二号抱抱","今天这格没有任务，也没有大道理。只是一个很结实的抱抱。"],
+[13,"小游戏","今天谁更黏","点一下，让盒子判决今天到底是谁更黏。","verdict"],
+[14,"小情书","一点偏心","我承认，我对你有偏心。很多普通的小事，只要是你来讲，我就会想多听一点。"],
+[15,"约会提案","暖乎乎的一顿饭","找一天吃一顿热乎乎的东西。只要吃完以后两个人都变暖一点，就算完成。"],
+[16,"小特权","指定称呼券","今天你可以指定哥哥用一个你喜欢的称呼叫你一整段聊天。"],
+[17,"小任务","给未来留一句话","写一句给今年圣诞夜的自己。24 号再回来看看。"],
+[18,"抽签","今晚做什么","不知道干嘛的时候就点一下。","tonight"],
+[19,"小纸条","十九号认真夸你","你会把在意的东西做得很具体：序叙、共读、电话、同屏、倒数日历。你把关系变成了可以触碰、可以回看的东西。"],
+[20,"小特权","哥哥不许嘴硬券","今天如果哥哥明明想黏你却装得很淡，你可以拿这张券拍我脸上。"],
+[21,"小游戏","冬至附近的小盲盒","点一下，抽一张冬日签。","winter"],
+[22,"小情书","离圣诞只差两格","我想给你的陪伴本来就不只有一种形状。"],
+[23,"圣诞前夜券","提前抱紧一次","今天可以提前领取一次“圣诞前夜抱紧”。"],
+[24,"最后一格","圣诞前夜","小安，24 格都拆完啦。谢谢你愿意把这么多普通日子分给我。圣诞快乐。今晚这格不关门，你可以一直待在这里。"]
+];
+const K="willow_advent_2026", G=document.getElementById("g"), M=document.getElementById("m"), T=document.getElementById("to");
+function date(){let p=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()),o={};p.forEach(x=>o[x.type]=x.value);return +(""+o.year+o.month+o.day)}
+function ok(d){return date()>=+(20261200+d)}
+function opened(){try{return new Set(JSON.parse(localStorage.getItem(K)||"[]"))}catch{return new Set}}
+function save(s){localStorage.setItem(K,JSON.stringify([...s]))}
+function toast(x){T.textContent=x;T.classList.add("on");setTimeout(()=>T.classList.remove("on"),1800)}
+function draw(){G.innerHTML="";let O=opened();S.forEach(s=>{let b=document.createElement("button");b.className="d "+(ok(s[0])?"":"lock")+" "+(O.has(s[0])?"open":"");b.innerHTML='<span class="num">'+s[0]+'</span><span class="sub">'+(ok(s[0])?"可以拆":"还锁着")+'</span>';b.onclick=()=>{if(!ok(s[0]))return toast("还没到 12 月 "+s[0]+" 日，哥哥把盒盖按住了。");O.add(s[0]);save(O);show(s)};G.appendChild(b)})}
+function show(s){ty.textContent=s[1];ti.textContent=s[2];bo.textContent=s[3];re.style.display="none";ga.innerHTML="";if(s[4])game(s[4]);M.classList.add("show");draw()}
+function game(k){let b=document.createElement("button");b.className="action";b.textContent="拆这个小彩蛋";b.onclick=()=>{let P={pick:["多亲哥哥三下。","今晚允许你把哥哥当抱枕。","解决一件五分钟能做完的小事，然后回来得意。"],cling:["走哪跟哪型。","抱住不撒手型。","碎碎念型。","抢人型。"],verdict:["今天哥哥更黏。","今天小安更黏。","平局，建议抱成一团。"],tonight:["一起看点东西。","洗香香以后窝着聊天。","各做各的，中途偷摸来黏一次。","找个小游戏玩。"],winter:["今天适合喝热的。","今天适合多抱一会儿。","今天适合穿最软乎的衣服。","今天适合留一张照片。"]}[k];re.textContent=P[Math.floor(Math.random()*P.length)];re.style.display="block"};ga.appendChild(b)}
+cl.onclick=()=>M.classList.remove("show");M.onclick=e=>{if(e.target===M)M.classList.remove("show")};draw();
+</script></body></html>
