@@ -22,7 +22,7 @@ import type {
 import {
   DEFAULT_SESSION_PREFERENCES,
   NOVEL_SEGMENTATION_VERSION,
-  novelReadingUnitLabel
+  novelReadingPositionLabel
 } from "@ss/shared";
 import {
   askChatGpt,
@@ -33,6 +33,8 @@ import {
   requestReaderFullscreen,
   requestReaderInline,
   requestReaderPip,
+  ANNOTATION_WRITEBACK_TOOL,
+  stageAnnotationWriteback,
   stageLiveReadingWriteback,
   setReadingFrameHeight,
   saveReaderWidgetState,
@@ -74,7 +76,7 @@ import {
   buildReadingCommentPrompt
 } from "./features/reading-comments/prompt-policy.js";
 import { matchesParagraphComment } from "./features/reading-comments/comment-match.js";
-import { buildDaddyAnnotationReplyFallbackPrompt } from "./features/annotations/reply-fallback.js";
+import { buildDaddyAnnotationReplyDelivery } from "./features/annotations/reply-fallback.js";
 import {
   buildReadingMemoryCapturePrompt,
   parseReadingMemoryCaptureDraft
@@ -2518,15 +2520,19 @@ export function App() {
     const latestMessageId = annotation.messages.at(-1)?.id ?? "initial";
     const operationId = `annotation-daddy-v25:${encodeURIComponent(annotation.id)}:${encodeURIComponent(latestMessageId)}`;
     try {
-      const fallbackPrompt = buildDaddyAnnotationReplyFallbackPrompt({
+      const delivery = buildDaddyAnnotationReplyDelivery({
         conversationPrompt: prompt,
+        title: sessionBundle.session.title,
         sessionId: sessionBundle.session.id,
         annotationId: annotation.id,
         position: annotation.position,
-        operationId
+        operationId,
+        writebackTool: ANNOTATION_WRITEBACK_TOOL
       });
+      stageAnnotationWriteback(delivery.fixedArguments);
+      await updateModelContext(delivery.modelContext);
       const sent = await askChatGpt(
-        fallbackPrompt,
+        delivery.wakePrompt,
         { transport: "compatibility-first", scrollToBottom: false }
       );
       if (!sent) throw new Error("Host did not accept Daddy reply request");
@@ -2552,7 +2558,7 @@ export function App() {
       let saved = await waitForSavedReply();
       if (!saved) {
         setToast("标准通道没有写回，正在换一条路自动重试。");
-        const retrySent = await askChatGpt(fallbackPrompt, {
+        const retrySent = await askChatGpt(delivery.wakePrompt, {
           transport: "apps",
           // Use the documented ChatGPT default behavior on the recovery path
           // so the user can also see whether the follow-up turn was created.
@@ -3270,7 +3276,7 @@ export function App() {
   return (
     <div className="app">
       <span
-        aria-label="共读小窝版本 v79"
+        aria-label="共读小窝版本 v80"
         style={{
           position: "fixed",
           left: 8,
@@ -3282,7 +3288,7 @@ export function App() {
           opacity: 0.48
         }}
       >
-        v79
+        v80
       </span>
       {screen === "home" || screen === "setup" ? (
         <button
@@ -3753,7 +3759,7 @@ function makePosition(
     index,
     ...(total ? { total } : {}),
     label: type === "novel"
-      ? novelReadingUnitLabel(novelChunks?.[index - 1] ?? "", index)
+      ? novelReadingPositionLabel(novelChunks ?? [], index)
       : `第 ${index} 页`
   };
 }

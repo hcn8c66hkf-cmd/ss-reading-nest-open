@@ -40,6 +40,7 @@ import {
   updateSessionPreferencesInputSchema,
   updateReadingPositionInputSchema,
   NOVEL_SEGMENTATION_VERSION,
+  novelReadingPositionLabel,
   novelReadingUnitLabel,
   splitNovelTextForVersion
 } from "@ss/shared";
@@ -55,8 +56,8 @@ import type { CloudSourceService } from "../services/cloud-source-service.js";
 import type { CompanionAutoplayService } from "../services/companion-autoplay-service.js";
 import { toolResult } from "./tool-result.js";
 
-export const READING_NEST_URI = "ui://ss-reading-nest/app-v79.html";
-export const READING_NEST_TOOL_NAME = "open_reading_nest_v79";
+export const READING_NEST_URI = "ui://ss-reading-nest/app-v80.html";
+export const READING_NEST_TOOL_NAME = "open_reading_nest_v80";
 
 const readLiveReadingContextInputSchema = z
   .object({
@@ -145,6 +146,20 @@ const mutation = {
 };
 
 export const TOOL_CONFIGS = {
+  open_reading_nest_v80: {
+    title: "打开 S×S 小窝共读",
+    description:
+      "Use this primary v80 tool when the user wants to open or continue reading. Annotation prompts stay private, writeback routing is fixed by the widget, and novels expose a real chapter directory.",
+    inputSchema: openReadingNestInputSchema,
+    annotations: readOnly,
+    _meta: {
+      ui: { resourceUri: READING_NEST_URI },
+      "ui/resourceUri": READING_NEST_URI,
+      "openai/outputTemplate": READING_NEST_URI,
+      "openai/toolInvocation/invoking": "正在点亮小窝…",
+      "openai/toolInvocation/invoked": "小窝已经准备好"
+    }
+  },
   open_reading_nest_v79: {
     title: "打开 S×S 小窝共读",
     description:
@@ -1277,7 +1292,10 @@ async function recoverExactSharedPage(
       position: {
         kind: "paragraph" as const,
         index: positionIndex,
-        label: novelReadingUnitLabel(currentText, positionIndex)
+        label: novelReadingPositionLabel(
+          splitNovelTextForVersion(sourceText, sourceManifest.segmentationVersion),
+          positionIndex
+        )
       },
       currentText
     };
@@ -1513,7 +1531,7 @@ export function registerReadingTools(
   registerAppTool(
     server,
     READING_NEST_TOOL_NAME,
-    TOOL_CONFIGS.open_reading_nest_v79,
+    TOOL_CONFIGS.open_reading_nest_v80,
     openReadingNest
   );
   registerAppTool(
@@ -1935,7 +1953,7 @@ export function registerReadingTools(
       const position = {
         kind: "paragraph" as const,
         index: positionIndex,
-        label: novelReadingUnitLabel(currentText, positionIndex)
+        label: novelReadingPositionLabel(paragraphs, positionIndex)
       };
       const canonicalOperationId = operationId ?? [
         "live-v58",

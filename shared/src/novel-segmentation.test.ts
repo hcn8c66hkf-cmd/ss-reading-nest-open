@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildNovelChapterDirectory,
   buildNovelSegmentationIndexMap,
+  novelReadingPositionLabel,
   novelReadingUnitLabel,
   splitNovelText,
   splitNovelTextForVersion
@@ -75,6 +77,26 @@ describe("splitNovelText", () => {
     expect(chunks.length).toBeGreaterThan(1);
     expect(Math.max(...chunks.map((chunk) => chunk.length))).toBeLessThanOrEqual(12_000);
     expect(chunks[0]).toContain("第一章");
+    expect(novelReadingPositionLabel(chunks, chunks.length)).toBe("第一章");
+    expect(buildNovelChapterDirectory(chunks)).toEqual([
+      { index: 1, label: "第一章" }
+    ]);
+  });
+
+  it("builds a real chapter directory instead of exposing internal reading-unit indexes", () => {
+    const chunks = [
+      "序言内容。",
+      "第25章 时不我与\n正文。",
+      "这一段仍属于第25章。",
+      "第26章 长夜\n正文。"
+    ];
+
+    expect(buildNovelChapterDirectory(chunks)).toEqual([
+      { index: 1, label: "开篇" },
+      { index: 2, label: "第25章 时不我与" },
+      { index: 4, label: "第26章 长夜" }
+    ]);
+    expect(novelReadingPositionLabel(chunks, 3)).toBe("第25章 时不我与");
   });
 
   it("keeps dialogue-heavy chapters intact without crossing chapter headings", () => {

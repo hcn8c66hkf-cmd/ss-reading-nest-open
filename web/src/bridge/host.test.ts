@@ -55,7 +55,7 @@ describe("host bridge", () => {
   });
 
   it("advertises app-owned writeback tools before connecting to the host", async () => {
-    const { askChatGpt, ANNOTATION_WRITEBACK_TOOL, LEGACY_LIVE_READING_WRITEBACK_TOOL, LIVE_READING_WRITEBACK_TOOL } =
+    const { askChatGpt, ANNOTATION_WRITEBACK_TOOL, LEGACY_ANNOTATION_WRITEBACK_TOOL, LEGACY_LIVE_READING_WRITEBACK_TOOL, LIVE_READING_WRITEBACK_TOOL } =
       await import("./host.js");
 
     await askChatGpt("触发连接");
@@ -63,7 +63,8 @@ describe("host bridge", () => {
     expect(bridge.registerTool.mock.calls.map(([name]) => name)).toEqual([
       LIVE_READING_WRITEBACK_TOOL,
       LEGACY_LIVE_READING_WRITEBACK_TOOL,
-      ANNOTATION_WRITEBACK_TOOL
+      ANNOTATION_WRITEBACK_TOOL,
+      LEGACY_ANNOTATION_WRITEBACK_TOOL
     ]);
     expect(bridge.registerTool.mock.invocationCallOrder[1]).toBeLessThan(
       bridge.connect.mock.invocationCallOrder[0]!
@@ -80,6 +81,7 @@ describe("host bridge", () => {
       askChatGpt,
       ANNOTATION_WRITEBACK_TOOL,
       LIVE_READING_WRITEBACK_TOOL,
+      stageAnnotationWriteback,
       stageLiveReadingWriteback
     } = await import("./host.js");
     await askChatGpt("触发连接");
@@ -112,7 +114,17 @@ describe("host bridge", () => {
       text: "我也看到这里了。",
       operationId: "annotation-op"
     };
-    await registered.get(ANNOTATION_WRITEBACK_TOOL)?.(annotationArgs);
+    stageAnnotationWriteback({
+      sessionId: "session-1",
+      annotationId: "annotation-1",
+      author: "assistant",
+      operationId: "annotation-canonical-op"
+    });
+    await registered.get(ANNOTATION_WRITEBACK_TOOL)?.({
+      ...annotationArgs,
+      author: "user",
+      operationId: "annotation-model-op"
+    });
 
     expect(bridge.callServerTool).toHaveBeenNthCalledWith(1, {
       name: "publish_companion_comment",
@@ -123,7 +135,10 @@ describe("host bridge", () => {
     });
     expect(bridge.callServerTool).toHaveBeenNthCalledWith(2, {
       name: "reply_to_annotation_v23",
-      arguments: annotationArgs
+      arguments: {
+        ...annotationArgs,
+        operationId: "annotation-canonical-op"
+      }
     });
   });
 
@@ -237,6 +252,31 @@ describe("host bridge", () => {
         }
       ]
     });
+  });
+
+  it("keeps detailed context private when a compatibility follow-up wakes the chat", async () => {
+    const sendFollowUpMessage = vi.fn().mockResolvedValue(undefined);
+    if (window.openai) window.openai.sendFollowUpMessage = sendFollowUpMessage;
+    const { askChatGpt, updateModelContext } = await import("./host.js");
+
+    await updateModelContext({
+      task: "reply_to_reading_annotation",
+      selectedText: "这段只应存在于隐藏上下文"
+    });
+    await askChatGpt("Daddy，回我刚写在书边的那句。", {
+      transport: "compatibility-first",
+      scrollToBottom: false
+    });
+
+    expect(window.openai?.setWidgetState).toHaveBeenLastCalledWith({
+      modelContent: expect.stringContaining("这段只应存在于隐藏上下文"),
+      privateContent: expect.objectContaining({ screen: "novel" })
+    });
+    expect(sendFollowUpMessage).toHaveBeenCalledWith({
+      prompt: "Daddy，回我刚写在书边的那句。",
+      scrollToBottom: false
+    });
+    expect(JSON.stringify(sendFollowUpMessage.mock.calls)).not.toContain("只应存在于隐藏上下文");
   });
 
   it("falls back to model-visible widget state when the iOS Apps bridge cannot connect", async () => {

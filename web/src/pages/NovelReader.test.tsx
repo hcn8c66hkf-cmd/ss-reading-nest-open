@@ -4,6 +4,64 @@ import { DEFAULT_SESSION_PREFERENCES } from "@ss/shared";
 import { NovelReader } from "./NovelReader.js";
 
 describe("NovelReader display layout", () => {
+  it("opens a real chapter directory and jumps to the chapter's first reading unit", () => {
+    const onPosition = vi.fn();
+    render(
+      <NovelReader
+        session={{
+          id: "novel-directory",
+          title: "桃花源",
+          type: "novel",
+          status: "active",
+          userCurrentPosition: { kind: "paragraph", index: 3, total: 4, label: "第25章 时不我与" },
+          assistantSyncedPosition: null,
+          liveReadingEnabled: false,
+          sessionPreferences: DEFAULT_SESSION_PREFERENCES,
+          sourceManifest: null,
+          createdAt: "2026-12-03T00:00:00.000Z",
+          updatedAt: "2026-12-03T00:00:00.000Z",
+          lastReadAt: "2026-12-03T00:00:00.000Z"
+        }}
+        chunks={[
+          "序言。",
+          "第25章 时不我与\n第一部分。",
+          "仍是第二十五章的后半部分。",
+          "第26章 长夜\n下一章。"
+        ]}
+        onPosition={onPosition}
+        onLook={vi.fn()}
+        onSaveQuote={vi.fn()}
+        onFinish={vi.fn()}
+        onBack={vi.fn()}
+        onFullscreen={vi.fn()}
+        onCollapse={vi.fn()}
+        onSettings={vi.fn()}
+        onMore={vi.fn()}
+        companionComments={[]}
+        companionLoading={false}
+        companionLayout="wide"
+        companionLayoutRevision={0}
+        syncRequestInFlight={false}
+        canRequestPip={false}
+        onRequestPip={vi.fn()}
+        onClearCompanionComments={vi.fn()}
+        initialScrollTop={0}
+        onScrollPosition={vi.fn()}
+      />
+    );
+
+    expect(screen.getAllByText(/第25章 时不我与/)).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "打开章节目录" }));
+    expect(screen.getByRole("dialog", { name: "章节目录" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "第25章 时不我与正在读" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    expect(screen.queryByRole("button", { name: /第 3 章/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "第26章 长夜" }));
+    expect(onPosition).toHaveBeenCalledWith(4);
+  });
+
   it("shows separate user, Daddy, and saved-comment positions in live reading", () => {
     render(
       <NovelReader
