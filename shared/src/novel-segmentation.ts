@@ -59,8 +59,44 @@ export function splitNovelTextForVersion(sourceText: string, segmentationVersion
 }
 
 export function novelReadingUnitLabel(chunk: string, index: number): string {
+  return novelChapterHeading(chunk) ?? `第 ${index} 章`;
+}
+
+export function novelChapterHeading(chunk: string): string | null {
   const heading = chunk.split("\n", 1)[0]?.trim() ?? "";
-  return isChapterHeading(heading) ? heading.slice(0, 60) : `第 ${index} 章`;
+  return isChapterHeading(heading) ? heading.slice(0, 60) : null;
+}
+
+export function novelReadingPositionLabel(chunks: string[], index: number): string {
+  const requestedIndex = Math.max(1, index);
+  const scanIndex = Math.min(chunks.length, requestedIndex);
+  for (let cursor = scanIndex - 1; cursor >= 0; cursor -= 1) {
+    const heading = novelChapterHeading(chunks[cursor] ?? "");
+    if (heading) return heading;
+  }
+  return `第 ${requestedIndex} 章`;
+}
+
+export type NovelChapterDirectoryEntry = {
+  index: number;
+  label: string;
+};
+
+export function buildNovelChapterDirectory(
+  chunks: string[]
+): NovelChapterDirectoryEntry[] {
+  const headings = chunks.flatMap((chunk, index) => {
+    const label = novelChapterHeading(chunk);
+    return label ? [{ index: index + 1, label }] : [];
+  });
+  if (headings.length === 0) {
+    return chunks.map((chunk, index) => ({
+      index: index + 1,
+      label: novelReadingUnitLabel(chunk, index + 1)
+    }));
+  }
+  if (headings[0]?.index === 1) return headings;
+  return [{ index: 1, label: "开篇" }, ...headings];
 }
 
 export function buildNovelSegmentationIndexMap(

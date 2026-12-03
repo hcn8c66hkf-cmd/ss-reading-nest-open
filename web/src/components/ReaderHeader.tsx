@@ -4,6 +4,7 @@ export function ReaderHeader(props: {
   fullscreenLabel?: string;
   themeMode?: "light" | "dark";
   onBack: () => void;
+  onDirectory?: () => void;
   onFullscreen: () => void;
   onCollapse: () => void;
   onToggleTheme?: () => void;
@@ -13,10 +14,16 @@ export function ReaderHeader(props: {
   return (
     <header className="reader-header">
       <button className="icon-button" onClick={props.onBack} aria-label="返回首页">‹</button>
-      <div className="reader-heading">
+      <button
+        type="button"
+        className="reader-heading reader-heading-button"
+        onClick={props.onDirectory}
+        aria-label={props.onDirectory ? "打开章节目录" : undefined}
+        disabled={!props.onDirectory}
+      >
         <strong>{props.title}</strong>
-        <span>{props.progress}</span>
-      </div>
+        <span>{props.progress}{props.onDirectory ? "　目录" : ""}</span>
+      </button>
       <div className="header-buttons">
         {props.onToggleTheme ? (
           <button

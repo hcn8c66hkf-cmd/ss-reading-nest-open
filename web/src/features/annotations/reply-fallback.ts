@@ -1,23 +1,33 @@
 import type { ReadingPosition } from "@ss/shared";
 
-export function buildDaddyAnnotationReplyFallbackPrompt(input: {
+export function buildDaddyAnnotationReplyDelivery(input: {
   conversationPrompt: string;
+  title: string;
   sessionId: string;
   annotationId: string;
   position: ReadingPosition;
   operationId: string;
+  writebackTool: string;
 }) {
-  return [
-    input.conversationPrompt,
-    "上面“不写工具调用”只约束最终回复正文的样子，不取消下面这一步保存操作。",
-    "当前页面宿主不能把生成结果直接交回小窝。请先生成最终回复，再调用 publish_companion_comment 把完全相同的文字写进这条划线批注；写回成功后在聊天区回复相同内容。",
-    `publish_companion_comment 的固定参数：${JSON.stringify({
+  const fixedArguments = {
       sessionId: input.sessionId,
-      position: input.position,
-      mode: "light_chat",
-      length: "short",
-      source: "current_context",
+      annotationId: input.annotationId,
+      author: "assistant" as const,
       operationId: input.operationId
-    })}；text=你的最终回复全文。operationId 已把批注 ${input.annotationId} 绑定到正确书边，请勿改动。`
-  ].join("\n\n");
+  };
+  return {
+    modelContext: {
+      task: "reply_to_reading_annotation",
+      conversationPrompt: input.conversationPrompt,
+      position: input.position,
+      writeback: {
+        tool: input.writebackTool,
+        fixedArguments,
+        instruction:
+          "先生成最终回复，再调用该工具；除 text 填最终回复全文外，其余参数原样使用。写回成功后，在聊天中只回复完全相同的正文。"
+      }
+    },
+    wakePrompt: `Daddy，回我刚写在《${input.title}》书边的那句。`,
+    fixedArguments
+  };
 }

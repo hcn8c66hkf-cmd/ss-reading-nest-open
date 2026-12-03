@@ -6,7 +6,10 @@ import type {
   ReadingSession,
   TextAnchor
 } from "@ss/shared";
-import { novelReadingUnitLabel } from "@ss/shared";
+import {
+  buildNovelChapterDirectory,
+  novelReadingPositionLabel
+} from "@ss/shared";
 import { useHorizontalPaging } from "../hooks/useHorizontalPaging.js";
 import type { CompanionLayout } from "../hooks/useReadingHostLayout.js";
 import {
@@ -74,7 +77,11 @@ export function NovelReader(props: {
     Math.min(props.chunks.length - 1, props.session.userCurrentPosition.index - 1)
   );
   const current = props.chunks[index] ?? "";
-  const currentLabel = novelReadingUnitLabel(current, index + 1);
+  const currentLabel = novelReadingPositionLabel(props.chunks, index + 1);
+  const chapterDirectory = buildNovelChapterDirectory(props.chunks);
+  const currentChapterIndex = [...chapterDirectory]
+    .reverse()
+    .find((entry) => entry.index <= index + 1)?.index ?? 1;
   const currentCompanionComment = props.companionComments
     .filter(
       (comment) =>
@@ -85,6 +92,7 @@ export function NovelReader(props: {
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
   const [selection, setSelection] = useState<SelectionSnapshot | null>(null);
   const [commentOpen, setCommentOpen] = useState(false);
+  const [directoryOpen, setDirectoryOpen] = useState(false);
   const [comment, setComment] = useState("");
   const selectedAnchor = selection?.anchor ?? null;
   const selected = selectedAnchor?.selectedText ?? "";
@@ -143,6 +151,7 @@ export function NovelReader(props: {
         fullscreenLabel={props.fullscreenLabel}
         themeMode={props.themeMode}
         onBack={props.onBack}
+        onDirectory={() => setDirectoryOpen(true)}
         onFullscreen={props.onFullscreen}
         onCollapse={props.onCollapse}
         onToggleTheme={props.onToggleTheme}
@@ -153,10 +162,7 @@ export function NovelReader(props: {
         session={props.session}
         liveReadingState={props.liveReadingState}
         positionLabel={(positionIndex, fallbackLabel) => {
-          const derived = novelReadingUnitLabel(
-            props.chunks[positionIndex - 1] ?? "",
-            positionIndex
-          );
+          const derived = novelReadingPositionLabel(props.chunks, positionIndex);
           return derived === `第 ${positionIndex} 章` && fallbackLabel
             ? fallbackLabel
             : derived;
@@ -221,6 +227,53 @@ export function NovelReader(props: {
           onClear={props.onClearCompanionComments}
         />
       </div>
+      {directoryOpen ? (
+        <div
+          className="chapter-directory-backdrop"
+          role="presentation"
+          onClick={() => setDirectoryOpen(false)}
+        >
+          <section
+            className="chapter-directory-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="章节目录"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header>
+              <div>
+                <strong>章节目录</strong>
+                <span>{chapterDirectory.length} 章</span>
+              </div>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => setDirectoryOpen(false)}
+                aria-label="关闭章节目录"
+              >
+                ×
+              </button>
+            </header>
+            <nav aria-label="选择章节">
+              {chapterDirectory.map((entry) => (
+                <button
+                  type="button"
+                  key={`${entry.index}:${entry.label}`}
+                  className={entry.index === currentChapterIndex ? "current" : undefined}
+                  aria-current={entry.index === currentChapterIndex ? "page" : undefined}
+                  onClick={() => {
+                    setDirectoryOpen(false);
+                    props.onPosition(entry.index);
+                  }}
+                >
+                  <span>{entry.label}</span>
+                  {entry.index === currentChapterIndex ? <small>正在读</small> : null}
+                </button>
+              ))}
+            </nav>
+          </section>
+        </div>
+      ) : null}
       {selection && !commentOpen ? (
         <div
           className={`selection-annotation-toolbar ${selection.placement}`}

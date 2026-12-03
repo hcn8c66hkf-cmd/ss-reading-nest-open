@@ -16,7 +16,8 @@ const APP_HANDSHAKE_TIMEOUT_MS = 2_000;
 
 export const LIVE_READING_WRITEBACK_TOOL = "submit_live_reading_comment_v58";
 export const LEGACY_LIVE_READING_WRITEBACK_TOOL = "submit_live_reading_comment_v39";
-export const ANNOTATION_WRITEBACK_TOOL = "submit_annotation_reply_v39";
+export const ANNOTATION_WRITEBACK_TOOL = "submit_annotation_reply_v80";
+export const LEGACY_ANNOTATION_WRITEBACK_TOOL = "submit_annotation_reply_v39";
 
 type LiveReadingWritebackExpectation = {
   sessionId: string;
@@ -35,6 +36,16 @@ type LiveReadingWritebackExpectation = {
 const stagedLiveReadingWritebacks = new Map<string, LiveReadingWritebackExpectation>();
 const MAX_STAGED_LIVE_READING_WRITEBACKS = 12;
 
+type AnnotationWritebackExpectation = {
+  sessionId: string;
+  annotationId: string;
+  author: "assistant";
+  operationId: string;
+};
+
+const stagedAnnotationWritebacks = new Map<string, AnnotationWritebackExpectation>();
+const MAX_STAGED_ANNOTATION_WRITEBACKS = 12;
+
 export function stageLiveReadingWriteback(
   expected: LiveReadingWritebackExpectation
 ): void {
@@ -46,6 +57,17 @@ export function stageLiveReadingWriteback(
     const oldestOperationId = stagedLiveReadingWritebacks.keys().next().value;
     if (typeof oldestOperationId !== "string") break;
     stagedLiveReadingWritebacks.delete(oldestOperationId);
+  }
+}
+
+export function stageAnnotationWriteback(
+  expected: AnnotationWritebackExpectation
+): void {
+  stagedAnnotationWritebacks.set(expected.operationId, { ...expected });
+  while (stagedAnnotationWritebacks.size > MAX_STAGED_ANNOTATION_WRITEBACKS) {
+    const oldestOperationId = stagedAnnotationWritebacks.keys().next().value;
+    if (typeof oldestOperationId !== "string") break;
+    stagedAnnotationWritebacks.delete(oldestOperationId);
   }
 }
 
@@ -91,6 +113,32 @@ async function forwardLiveReadingWriteback(
   return result;
 }
 
+async function forwardAnnotationWriteback(
+  bridge: McpApp,
+  args: Record<string, unknown>
+) {
+  const expected = [...stagedAnnotationWritebacks.values()].find(
+    (candidate) =>
+      args.sessionId === candidate.sessionId &&
+      args.annotationId === candidate.annotationId
+  );
+  if (!expected) {
+    throw new Error("No annotation writeback is currently pending.");
+  }
+  if (typeof args.text !== "string" || !args.text.trim()) {
+    throw new Error("The annotation reply text is empty.");
+  }
+  const result = await bridge.callServerTool({
+    name: "reply_to_annotation_v23",
+    arguments: {
+      ...expected,
+      text: args.text
+    }
+  });
+  stagedAnnotationWritebacks.delete(expected.operationId);
+  return result;
+}
+
 export interface ReadingHostContext {
   displayMode?: "inline" | "pip" | "fullscreen";
   availableDisplayModes?: Array<"inline" | "pip" | "fullscreen">;
@@ -119,7 +167,7 @@ function connectApp() {
   }
   if (!app) {
     const nextApp = new McpApp(
-      { name: "S×S 小窝共读", version: "0.4.9" },
+      { name: "S×S 小窝共读", version: "0.5.0" },
       {},
       {
         // The SDK's default ResizeObserver briefly sets <html> to max-content
@@ -150,19 +198,21 @@ function connectApp() {
         async (args) => forwardLiveReadingWriteback(nextApp, args)
       );
     }
-    nextApp.registerTool(
+    for (const toolName of [
       ANNOTATION_WRITEBACK_TOOL,
-      {
-        title: "写回小窝划线回复",
-        description:
-          "Use this for an annotation-reply request sent by the S×S reading widget. Submit the final reply with the exact fixed arguments from the request.",
-        inputSchema: replyToAnnotationInputSchema
-      },
-      async (args) => nextApp.callServerTool({
-        name: "reply_to_annotation_v23",
-        arguments: args
-      })
-    );
+      LEGACY_ANNOTATION_WRITEBACK_TOOL
+    ]) {
+      nextApp.registerTool(
+        toolName,
+        {
+          title: "写回小窝划线回复",
+          description:
+            "Use this for an annotation-reply request sent by the S×S reading widget. The widget validates and fixes every routing argument before saving.",
+          inputSchema: replyToAnnotationInputSchema
+        },
+        async (args) => forwardAnnotationWriteback(nextApp, args)
+      );
+    }
     app = nextApp;
     appReady = Promise.resolve()
       .then(() => nextApp.connect())
@@ -460,6 +510,10 @@ export async function requestReaderPip(): Promise<boolean> {
 export async function updateModelContext(context: Record<string, unknown>): Promise<boolean> {
   refreshCompatibilityHostBoundary();
   const serialized = JSON.stringify(context);
+  // Keep one private copy even when the Apps bridge succeeds. A mobile host
+  // can expose both transports but only wake the current chat through the
+  // compatibility API; that follow-up must receive the same hidden context.
+  compatibilityModelContent = serialized;
   const bridge = connectApp();
   if (bridge) {
     try {
@@ -474,7 +528,6 @@ export async function updateModelContext(context: Record<string, unknown>): Prom
       // working MCP Apps handshake. Preserve the same context there below.
     }
   }
-  compatibilityModelContent = serialized;
   return persistCompatibilityModelContext();
 }
 

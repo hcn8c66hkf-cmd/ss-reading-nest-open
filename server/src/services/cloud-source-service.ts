@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   buildNovelSegmentationIndexMap,
   NOVEL_SEGMENTATION_VERSION,
+  novelReadingPositionLabel,
   novelReadingUnitLabel,
   splitNovelText,
   splitNovelTextForVersion,
@@ -157,7 +158,7 @@ export class CloudSourceService {
           kind: "paragraph",
           index: mappedIndex,
           total: newChunks.length,
-          label: novelReadingUnitLabel(newChunks[mappedIndex - 1] ?? "", mappedIndex)
+          label: novelReadingPositionLabel(newChunks, mappedIndex)
         };
       };
       const mapRange = (start: number, end: number) => ({
