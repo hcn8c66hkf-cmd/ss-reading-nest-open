@@ -1,0 +1,5 @@
+Deploy v80 after PR #44.
+
+- private highlighted-annotation delivery
+- validated annotation writeback routing
+- real chapter directory and chapter labels
